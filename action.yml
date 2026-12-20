@@ -1,0 +1,30 @@
+name: XenoBox Sandbox Start
+description: Turns this GitHub Actions job into a XenoBox sandbox that the box CLI can reach over SSH.
+author: XenoBox
+branding:
+  icon: box
+  color: blue
+inputs:
+  sandbox_id:
+    description: The tbx_ id the box CLI passes through workflow_dispatch. On other events an empty value only checks the workflow.
+    required: false
+    default: ""
+  testbox_id:
+    description: Older name of sandbox_id, still accepted. Use sandbox_id in new workflows.
+    required: false
+    default: ""
+  api_url:
+    description: XenoBox API base. Empty means the production API.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Start XenoBox sandbox
+      shell: bash
+      env:
+        XB_SANDBOX: ${{ inputs.sandbox_id }}
+        XB_SANDBOX_OLD: ${{ inputs.testbox_id }}
+        XB_API: ${{ inputs.api_url }}
+        XB_HERE: ${{ github.action_path }}
+      run: bash "$XB_HERE/start.sh"
