@@ -17,7 +17,7 @@ permissions:
   id-token: write
 jobs:
   sandbox:
-    runs-on: xenoci-macos
+    runs-on: xenobox-macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: xenobox-dev/begin-sandbox@v1
@@ -37,7 +37,7 @@ jobs:
 
 ## Requirements
 
-- `runs-on: xenoci-macos` (the action does nothing on other runners).
+- `runs-on: xenobox-macos-latest` (the action does nothing on runners that are not XenoBox Macs).
 - `permissions: id-token: write`.
 - The workflow is on the default branch and has `on: workflow_dispatch` with a `sandbox_id` input.
 

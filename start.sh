@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-XB_TESTBOX="${XB_SANDBOX:-${XB_SANDBOX_OLD:-}}"
+XB_SANDBOX="${XB_SANDBOX:-}"
 
-if [ -z "$XB_TESTBOX" ]; then
+if [ -z "$XB_SANDBOX" ]; then
   if [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then
     echo "::error::No sandbox_id given. Start the sandbox with: box sandbox warmup"
     exit 1
@@ -13,7 +13,7 @@ if [ -z "$XB_TESTBOX" ]; then
 fi
 
 if [[ "${RUNNER_NAME:-}" != xenoci-* ]]; then
-  echo "::warning::This job is not on a XenoBox runner (runs-on: xenoci-macos). The sandbox is not started."
+  echo "::warning::This job is not on a XenoBox runner (runs-on: xenobox-macos-latest). The sandbox is not started."
   exit 0
 fi
 
@@ -21,12 +21,12 @@ for need in ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN; do
   [ -n "${!need:-}" ] || { echo "::error::The job needs 'permissions: id-token: write' so the sandbox can sign in to XenoBox."; exit 1; }
 done
 
-box_home=/tmp/.testbox
+box_home=/tmp/.sandbox
 api="${XB_API:-https://api.xenobox.dev}"
 mkdir -p "$box_home"
 chmod 700 "$box_home"
 umask 077
-printf '%s' "$XB_TESTBOX" > "$box_home/testbox_id"
+printf '%s' "$XB_SANDBOX" > "$box_home/sandbox_id"
 printf '%s' "${api%/}" > "$box_home/api_url"
 printf '%s' "$GITHUB_WORKSPACE" > "$box_home/working_directory"
 printf '%s' "$GITHUB_RUN_ID" > "$box_home/adopted_run_id"
@@ -58,4 +58,4 @@ command -v rsync >/dev/null || echo "::warning::rsync is not installed on this r
 nohup python3 "$box_home/agent.py" serve </dev/null >"$box_home/serve.log" 2>&1 &
 echo $! > "$box_home/serve_pid"
 disown || true
-echo "XenoBox sandbox $XB_TESTBOX is hydrating. Add your setup steps next, then end the job with xenobox-dev/run-sandbox@v1."
+echo "XenoBox sandbox $XB_SANDBOX is hydrating. Add your setup steps next, then end the job with xenobox-dev/run-sandbox@v1."

@@ -8,7 +8,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-HOME = "/tmp/.testbox"
+HOME = "/tmp/.sandbox"
+OLDER_ACTIVITY = "~/.testbox-last-activity"
 RETRY_CODES = {0, 408, 425, 429}
 GONE_CODES = {401, 404, 409}
 
@@ -43,7 +44,7 @@ def mtime(path):
 class Box:
     def __init__(self):
         root = read_state("api_url").rstrip("/")
-        self.base = root + "/v1/testboxes/" + urllib.parse.quote(read_state("testbox_id"), safe="")
+        self.base = root + "/v1/sandboxes/" + urllib.parse.quote(read_state("sandbox_id"), safe="")
         self.jwt = ("", 0.0)
         self.jwt_lock = threading.Lock()
         self.halted = threading.Event()
@@ -57,7 +58,7 @@ class Box:
                 return value
             sep = "&" if "?" in read_state("oidc_url") else "?"
             ask = urllib.request.Request(
-                read_state("oidc_url") + sep + "audience=xenoci-testbox",
+                read_state("oidc_url") + sep + "audience=xenobox-sandbox",
                 headers={"Authorization": "Bearer " + read_state("oidc_request_token")},
             )
             with urllib.request.urlopen(ask, timeout=20) as answer:
@@ -251,11 +252,11 @@ def hold(box):
         server = int(read_state("serve_pid", "0"))
     except ValueError:
         server = 0
-    marks = [os.path.expanduser("~/.testbox-last-activity"), os.path.join(HOME, "tunnel_activity")]
+    marks = [os.path.expanduser(mark) for mark in ("~/.sandbox-last-activity", OLDER_ACTIVITY)] + [os.path.join(HOME, "tunnel_activity")]
     seen = time.time()
-    print("XenoBox sandbox %s is ready. It stays up until it is idle for %d min." % (read_state("testbox_id"), minutes))
+    print("XenoBox sandbox %s is ready. It stays up until it is idle for %d min." % (read_state("sandbox_id"), minutes))
     print("Working directory: %s" % read_state("working_directory"))
-    print("Run commands in it from your computer: box sandbox run --id %s -- <command>" % read_state("testbox_id"))
+    print("Run commands in it from your computer: box sandbox run --id %s -- <command>" % read_state("sandbox_id"))
     while True:
         time.sleep(30)
         if not alive(server):
