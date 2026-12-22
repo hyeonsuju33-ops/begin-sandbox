@@ -1,3 +1,4 @@
+import http.client
 import json
 import os
 import socket
@@ -11,6 +12,12 @@ import urllib.request
 HOME = "/tmp/.testbox"
 RETRY_CODES = {0, 408, 425, 429}
 GONE_CODES = {401, 404, 409}
+TUNNEL_TRIES = 60
+BROKEN = (OSError, http.client.HTTPException)
+
+
+def passes(code):
+    return code in RETRY_CODES or code >= 500
 
 
 def read_state(key, fallback=""):
@@ -95,7 +102,7 @@ class Box:
                 write_state("ssh_public_key", (data.get("ssh_public_key") or "").strip() + "\n")
                 write_state("idle_timeout", str(data.get("idle_timeout") or 30))
                 return 0
-            if code not in RETRY_CODES and code < 500:
+            if not passes(code):
                 print("::error::XenoBox refused this sandbox (HTTP %d): %s" % (code, raw.decode(errors="replace")))
                 return 1
             if time.time() >= deadline:
@@ -151,16 +158,21 @@ class Box:
                 self.open_tunnels -= 1
 
     def send_chunk(self, lane, sequence, chunk):
-        for _ in range(600):
+        misses = 0
+        while misses < TUNNEL_TRIES:
             try:
                 self.request("%s/up?seq=%d" % (lane, sequence), chunk).read()
                 return True
             except urllib.error.HTTPError as failure:
-                if failure.code != 429:
+                if failure.code == 429:
+                    time.sleep(0.25)
+                    continue
+                if not passes(failure.code):
                     return False
-                time.sleep(min(5, int(failure.headers.get("retry-after") or 1)) / 4)
-            except OSError:
-                time.sleep(0.5)
+            except BROKEN:
+                pass
+            misses += 1
+            time.sleep(0.5)
         return False
 
     def receive(self, lane, local, ended):
@@ -169,11 +181,10 @@ class Box:
             try:
                 answer = self.request("%s/down?after=%d" % (lane, cursor))
                 chunk = answer.read()
-            except urllib.error.HTTPError:
-                return
-            except OSError:
+            except BROKEN as failure:
                 misses += 1
-                if misses > 20:
+                gone = isinstance(failure, urllib.error.HTTPError) and not passes(failure.code)
+                if gone or misses > TUNNEL_TRIES:
                     return
                 time.sleep(0.5)
                 continue
